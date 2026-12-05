@@ -2,6 +2,7 @@ import { withDbQuota } from '@/lib/kc-security'
 import { NextResponse } from 'next/server'
 import { Pool } from 'pg'
 import { deleteVisitors, VISITOR_EMAIL_DOMAIN } from '@/lib/visitor'
+import { syncPurgeVisitorsToApp } from '@/lib/mf-sync'
 import { requireAdmin } from '@/lib/kc-security'
 
 // [Claude Code 27.10.2026, לפי הנחיית המשתמש] כפתור "איפוס משתמשים" בטבלת המשתמשים: מוחק רשומות אורח (visitor, בלי סיסמה)
@@ -19,7 +20,10 @@ async function POST_handler(req: Request) {
     )
     const ids: number[] = old.rows.map(r => r.id)
     await deleteVisitors(ids)
-    return NextResponse.json({ ok: true, deleted: ids })
+    // [05.12.2026 אביגדור] גם רשומות אורח שנשארו באפליקציה בלבד (יתומות) נמחקות שם: נשלחת רשימת האורחים שעדיין קיימים כאן
+    const left = await pool.query(`SELECT id FROM users WHERE email LIKE $1 AND password_hash IS NULL`, ['%' + VISITOR_EMAIL_DOMAIN])
+    const app = await syncPurgeVisitorsToApp(left.rows.map(r => r.id))
+    return NextResponse.json({ ok: true, deleted: ids, appPurge: app.ok })
   } catch (e) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 })
   }

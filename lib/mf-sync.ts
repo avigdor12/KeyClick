@@ -68,6 +68,12 @@ export async function syncDeleteToApp(ids: number[]) {
   return post({ action: 'delete', ids })
 }
 
+// [05.12.2026 אביגדור] ניקוי אורחים יתומים באפליקציה: מוחק שם כל רשומת אורח שאינה ברשימת האורחים שקיימים ב-KeyClick
+// (מחיקה שלא הגיעה לאפליקציה, למשל כשהמסד שלה היה מושהה, השאירה שם רשומה יתומה)
+export async function syncPurgeVisitorsToApp(keep: number[]) {
+  return post({ action: 'purge-visitors', keep })
+}
+
 // מתג החירום של KeyClick: כניסה ישירה של מנהל המערכת לאתר האפליקציה (נשמר גם באפליקציה)
 export async function syncDirectEntryToApp(on: boolean) {
   return post({ action: 'direct-entry', on })
