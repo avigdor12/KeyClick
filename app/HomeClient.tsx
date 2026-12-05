@@ -741,13 +741,25 @@ export default function Home() {
 
   // [Claude Code 19.10.2026, לפי הנחיית המשתמש] המשתמש הנוכחי, ולמבקר לא רשום - רשומת אורח (visitor_<id>, תקופת הרצה) שנוצרת
   // בפעולה הראשונה שצריכה רשומה (ניהול תקציב בית, הוספת תזכורת). מחזיר את הרשומה, או null אם היצירה נכשלה
+  // [05.12.2026 אביגדור] רשומת אורח אחת בלבד: לחיצה נוספת בזמן שהרשומה בדרך מחכה לה, ואחרי שנוצרה - משתמשים בה.
+  // (קודם כל לחיצה בזמן ההמתנה יצרה רשומה נוספת, והרשומה שהדפדפן לא זכר נשארה יתומה ולא נמחקה ביציאה)
+  const visitorPendingRef = useRef<Promise<UserRecord | null> | null>(null)
+  const visitorUserRef = useRef<UserRecord | null>(null)
   async function ensureUser(): Promise<UserRecord | null> {
     if (isLoggedInExplicit && Current_User_Pointer_to_DB?.id) return Current_User_Pointer_to_DB
+    if (visitorRef.current && visitorUserRef.current) return visitorUserRef.current
+    if (visitorPendingRef.current) return visitorPendingRef.current
+    const p = createVisitor()
+    visitorPendingRef.current = p
+    try { return await p } finally { visitorPendingRef.current = null }
+  }
+  async function createVisitor(): Promise<UserRecord | null> {
     const vr = await fetch('/api/visitor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: lang.code, clientIp }) })
     const vd = await vr.json()
     dbg('visitor', `status=${vr.status} id=${vd.user?.id ?? 'none'} error="${vd.error ?? 'none'}"`)
     if (!vd.user?.id) return null
     visitorRef.current = { id: vd.user.id, key: vd.key }
+    visitorUserRef.current = vd.user
     set_Current_User_Pointer_to_DB(vd.user)
     setIsLoggedInExplicit(true)
     if (visitIdRef.current) fetch('/api/visits', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: visitIdRef.current, userId: vd.user.id }) }).catch(() => {})
@@ -946,10 +958,11 @@ export default function Home() {
             </div>
           </div>
           {/* [15.10.2026] כרטיס הכניסה הוסר מלוח הבקרה - הכניסה וההרשמה הם שני כפתורים בעמוד השער */}
+          {/* [05.12.2026 אביגדור] מבקר לא רשום: לחיצה ראשונה על כל כפתור בלוח הבקרה יוצרת רשומת אורח אחת (ensureUser), ונמחקת ביציאה מהאתר */}
           <style>{PANEL_BTN_CSS}</style>
           {/* 1. מדריכים וסרטונים */}
           <div className="mf-luxury-btn" style={{ position: 'relative', display: 'block', margin: '10px auto 20px', width: '120px', background: 'linear-gradient(to bottom, #0d0d2b, #001a4a)', border: '2px solid #FFD700', borderRadius: '10px', color: '#FFD700', textAlign: 'center', padding: '10px 6px 8px', overflow: 'visible' }}>
-            <button className="kc-panel-btn" onClick={() => setActivePage(activePage === 'guides' ? null : 'guides')}
+            <button className="kc-panel-btn" onClick={() => { void ensureUser(); setActivePage(activePage === 'guides' ? null : 'guides') }}
               style={{
                 display: 'block', width: '100%', background: activePage === 'guides' ? PANEL_BTN_BG_ON : PANEL_BTN_BG,
                 ...PANEL_BTN,
@@ -981,7 +994,7 @@ export default function Home() {
             <div style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', background: '#1a1a1a', padding: '0 5px', fontSize: '11px', fontWeight: 'bold', color: '#FFD700', whiteSpace: 'nowrap', maxWidth: '116px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lang.feedback.customerRelations}</div>
             {[0, 5].map(idx => (
               <div key={idx} style={{ position: 'relative', overflow: 'hidden' }}>
-              <button className="kc-panel-btn" onClick={() => { dbg('btnClick', `menu[${idx}] clicked isLoggedInExplicit=${isLoggedInExplicit}`); setActivePage(String(idx) === activePage ? null : String(idx)) }}
+              <button className="kc-panel-btn" onClick={() => { dbg('btnClick', `menu[${idx}] clicked isLoggedInExplicit=${isLoggedInExplicit}`); void ensureUser(); setActivePage(String(idx) === activePage ? null : String(idx)) }}
                 style={{
                   display: 'block', width: '100%', background: activePage === String(idx) ? PANEL_BTN_BG_ON : PANEL_BTN_BG,
                   ...PANEL_BTN,
@@ -1000,7 +1013,7 @@ export default function Home() {
             <div style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', background: '#1a1a1a', padding: '0 5px', fontSize: '11px', fontWeight: 'bold', color: '#FFD700', whiteSpace: 'nowrap', maxWidth: '116px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lang.card.infoServices}</div>
             {[1, 3].map(idx => (
               <div key={idx} style={{ position: 'relative', overflow: 'hidden' }}>
-              <button className="kc-panel-btn" onClick={() => { dbg('btnClick', `menu[${idx}] clicked isLoggedInExplicit=${isLoggedInExplicit}`); setActivePage(String(idx) === activePage ? null : String(idx)) }}
+              <button className="kc-panel-btn" onClick={() => { dbg('btnClick', `menu[${idx}] clicked isLoggedInExplicit=${isLoggedInExplicit}`); void ensureUser(); setActivePage(String(idx) === activePage ? null : String(idx)) }}
                 style={{
                   display: 'block', width: '100%', background: activePage === String(idx) ? PANEL_BTN_BG_ON : PANEL_BTN_BG,
                   ...PANEL_BTN,
